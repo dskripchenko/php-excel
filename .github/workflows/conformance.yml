@@ -1,0 +1,99 @@
+name: conformance
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  xsd-validation:
+    runs-on: ubuntu-latest
+    name: OOXML schema validation (ECMA-376)
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, libxml, mbstring, xmlreader, zip
+          coverage: none
+
+      - name: Install xmllint
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libxml2-utils
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Cache OOXML schemas
+        uses: actions/cache@v4
+        with:
+          path: .cache/ooxml-xsd
+          key: ooxml-xsd-${{ hashFiles('scripts/fetch-ooxml-schemas.sh') }}
+
+      - name: Fetch schemas
+        run: bash scripts/fetch-ooxml-schemas.sh
+
+      - name: Generate reference workbook
+        run: php scripts/conformance/generate.php
+
+      - name: Validate against ECMA-376 Transitional XSD
+        run: bash scripts/conformance/xsd-check.sh
+
+      - name: Upload reference and reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-xsd
+          path: build/conformance/
+
+  consumer-smoke:
+    runs-on: ubuntu-latest
+    name: Consumer smoke (LibreOffice + openpyxl)
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: dom, libxml, mbstring, xmlreader, zip
+          coverage: none
+
+      - name: Install LibreOffice
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libreoffice-calc
+
+      - name: Install openpyxl
+        run: python3 -m pip install openpyxl
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Generate reference workbook
+        run: php scripts/conformance/generate.php
+
+      - name: LibreOffice opens and converts it
+        run: |
+          cd build/conformance
+          soffice --headless --convert-to pdf reference.xlsx
+          soffice --headless --convert-to csv reference.xlsx
+          test -s reference.pdf
+          test -s reference.csv
+
+      - name: openpyxl loads it
+        run: |
+          python3 - <<'PY'
+          import openpyxl
+          wb = openpyxl.load_workbook("build/conformance/reference.xlsx")
+          assert len(wb.sheetnames) >= 1, wb.sheetnames
+          ws = wb[wb.sheetnames[0]]
+          assert ws.max_row > 1
+          assert ws.freeze_panes
+          print(wb.sheetnames, ws.dimensions)
+          PY

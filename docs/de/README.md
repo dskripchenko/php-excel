@@ -1,0 +1,180 @@
+# dskripchenko/php-excel
+
+> 🌐 [English](../../README.md) · **Deutsch** · [Русский](../ru/README.md) · [中文](../zh/README.md)
+
+[![Tests](https://img.shields.io/github/actions/workflow/status/dskripchenko/php-excel/tests.yml?branch=main&label=tests&logo=github)](https://github.com/dskripchenko/php-excel/actions/workflows/tests.yml)
+[![Conformance](https://img.shields.io/github/actions/workflow/status/dskripchenko/php-excel/conformance.yml?branch=main&label=ECMA-376%20%C2%B7%20LibreOffice&logo=github)](https://github.com/dskripchenko/php-excel/actions/workflows/conformance.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![PHP](https://img.shields.io/badge/PHP-8.2%2B-purple.svg)](https://www.php.net)
+
+**Excel in PHP ohne Speicherrechnung.** `.xlsx`-Dateien beliebiger Größe als Stream schreiben, zeilenweise lesen, Vorlagen füllen und dabei Formatierung, Formeln, Filter, Datenüberprüfung, bedingte Formatierung und Druckeinstellungen behalten. Reines PHP, MIT, keine Abhängigkeiten außer Standarderweiterungen.
+
+## Funktionen
+
+- **Streaming-Writer.** Zeilen gehen direkt ins Zip; der Speicherbedarf wächst nicht mit der Zeilenzahl. Der Zip-Writer springt nie zurück, die Ausgabe kann also in eine Datei, einen Stream oder die HTTP-Antwort gehen, bei Bedarf mit zip64.
+- **Umfangreiche Formatierung.** Schriften, Farben, Füllungen, Rahmen, Ausrichtung, Drehung, Zahlenformate, verbundene Zellen, Spaltenbreiten, fixierte Bereiche, Gliederungsebenen, Hyperlinks, definierte Namen.
+- **Regeln.** Datenüberprüfung (Listen, Zahlen, Datum, Textlänge, Formeln) und bedingte Formatierung (Zellregeln, Duplikate, Größte und Kleinste, Farbskalen, Datenbalken, Symbolsätze).
+- **Drucken.** Ausrichtung, Papierformat, Anpassen auf Seiten, Ränder, Kopf- und Fußzeilen, Druckbereich, Wiederholungszeilen und -spalten.
+- **Streaming-Reader.** Blätter, Zeilen, gemeinsame und Inline-Strings, Rich Text, Datum, Fehler, Formeln mit zwischengespeicherten Werten; Schutz vor Zip-Bomben und XML-Entities.
+- **Vorlagen.** `{{Platzhalter}}` ersetzen, Zellen setzen, Zeilen im Stil einer Musterzeile anhängen; der Rest des Pakets wird unverändert übernommen.
+- **CSV.** Streaming-Reader und -Writer, Trennzeichenerkennung, BOM, alte Kodierungen, Schutz vor Formel-Injection.
+- **Gegen den Standard geprüft.** Die Ausgabe wird in der CI gegen das ECMA-376-Schema validiert und mit LibreOffice und openpyxl geöffnet.
+
+## Voraussetzungen
+
+PHP 8.2 oder neuer mit `dom`, `libxml`, `mbstring`, `xmlreader`, `zip` und `zlib`. Keine Composer-Abhängigkeiten.
+
+## Installation
+
+```bash
+composer require dskripchenko/php-excel
+```
+
+## Schnellstart
+
+### Datei schreiben
+
+```php
+use Dskripchenko\PhpExcel\Style\{NumberFormat, Style};
+use Dskripchenko\PhpExcel\Value\Formula;
+use Dskripchenko\PhpExcel\Xlsx\{SheetOptions, Writer};
+
+$book = Writer::toFile('report.xlsx');
+
+$sheet = $book->addSheet('Sales', SheetOptions::new()
+    ->freeze(1)
+    ->column('A', 24)
+    ->column('B', 14, Style::new()->format(NumberFormat::THOUSANDS_DECIMAL)));
+
+$sheet->addRow(['Region', 'Total'], Style::new()->bold()->background('DDEBF7'));
+foreach ($rows as $row) {
+    $sheet->addRow($row);          // written to the file at once, not kept
+}
+$sheet->addRow(['Sum', new Formula('SUM(B2:B3)')]);
+$sheet->autoFilter('A1:B3');
+
+$book->close();                    // the file appears here, atomically
+```
+
+Jeder `addRow`-Aufruf schreibt sofort in die Datei. Formate werden geteilt und einmal gespeichert; Zeilen-, Spalten- und Zellformat gelten in dieser Rangfolge.
+
+### Download streamen
+
+```php
+foreach (Writer::downloadHeaders('report.xlsx') as $name => $value) {
+    header("{$name}: {$value}");
+}
+
+$book = Writer::toOutput();        // Writer::toStream($resource) works too
+$sheet = $book->addSheet('Export');
+foreach ($query->cursor() as $record) {
+    $sheet->addRow([$record->id, $record->name, $record->created_at]);
+}
+$book->close();
+```
+
+Nichts wird gepuffert: eine Million Zeilen brauchen so viel Speicher wie zehn.
+
+### Datenüberprüfung, bedingte Formate, Links, verbundene Zellen
+
+```php
+use Dskripchenko\PhpExcel\Rule\{Conditional, Operator, Validation};
+use Dskripchenko\PhpExcel\Value\Hyperlink;
+
+$sheet->validate('B2:B100', Validation::list(['new', 'paid', 'shipped'])
+    ->error('Status', 'Pick a status from the list.'));
+
+$sheet->conditionalFormat('C2:C100', Conditional::colorScale('F8696B', 'FFEB84', '63BE7B'));
+$sheet->conditionalFormat('C2:C100', Conditional::cell(
+    Operator::LessThan, 10, null,
+    Style::new()->color('9C0006')->background('FFC7CE'),
+));
+
+$sheet->addRow([1, 'new', 42, new Hyperlink('https://example.com/orders/1', 'open')]);
+$sheet->mergeCells('A5:D5');
+```
+
+### Druckeinstellungen
+
+```php
+use Dskripchenko\PhpExcel\Page\{PageSetup, PaperSize};
+
+$book->addSheet('Report', SheetOptions::new()->page(
+    PageSetup::new()
+        ->landscape()
+        ->paper(PaperSize::A4)
+        ->fitTo(1, 0)              // one page wide, as many tall as needed
+        ->repeat('1:1')            // header row on every page
+        ->footer('&P / &N')
+        ->printArea('A1:F200'),
+));
+```
+
+Die Einstellungen werden in der Datei gespeichert; Excel und LibreOffice verwenden sie beim Drucken.
+
+### Datei lesen
+
+```php
+use Dskripchenko\PhpExcel\Xlsx\{ReadOptions, Reader};
+
+$reader = Reader::open('report.xlsx', new ReadOptions(formulas: true));
+
+foreach ($reader->sheets() as $info) {
+    echo $info->index, ' ', $info->name, "\n";
+}
+
+foreach ($reader->rows('Sales') as $number => $cells) {
+    // $cells[0] is column A; a gap in the row is null
+    // dates arrive as DateTimeImmutable, formulas as Formula with the cached value
+}
+```
+
+Der Reader streamt das Blatt-XML und lädt nie ein ganzes Blatt.
+
+### Vorlage füllen
+
+```php
+use Dskripchenko\PhpExcel\Xlsx\Template;
+
+Template::open('invoice-template.xlsx')
+    ->replace(['customer' => 'ACME', 'total' => 1234.5])   // {{customer}}, {{total}}
+    ->set('Items', 'B2', 'Paid')                           // keeps the cell style
+    ->appendRows('Items', $lines, styleFromRow: 5)         // copies the style of a model row
+    ->save('invoice.xlsx');
+```
+
+`Template` bearbeitet jeweils ein Blatt im Speicher (bis 64 MB XML pro Blatt). `calcChain` entfällt, die Arbeitsmappe wird beim Öffnen neu berechnet.
+
+### CSV
+
+```php
+use Dskripchenko\PhpExcel\Csv;
+
+$csv = Csv\Writer::toFile('export.csv', new Csv\CsvOptions(delimiter: ';', bom: true));
+$csv->addRow(['name', '=HYPERLINK("http://evil")'])->close();   // second cell is stored as text
+
+foreach (Csv\Reader::rows('export.csv') as $row) {             // delimiter and encoding are guessed
+    // ...
+}
+```
+
+## php-excel und andere Bibliotheken
+
+php-excel ist für Aufgaben gedacht, bei denen ein Server die Datei erzeugt oder liest: Exporte, Berichte, Importe, Vorlagen. Wer eine ganze Arbeitsmappe in ein Objektmodell laden und zellenweise bearbeiten will, mit Bildern und Diagrammen, ist mit [PhpSpreadsheet](https://github.com/PHPOffice/PhpSpreadsheet) besser bedient, auf Kosten des Speichers. Beides schließt sich nicht aus.
+
+## Stand und Pläne
+
+Das Paket ist in Entwicklung und noch nicht veröffentlicht. Vor dem ersten Release geplant: Blatt als PDF drucken (über [php-pdf](https://github.com/dskripchenko/php-pdf)), wiederholte Zeilen in Vorlagen, Bilder, Diagramme und Blattschutz. Der Laravel-Adapter wird ein eigenes Paket, `laravel-php-excel`. Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
+
+## Entwicklung
+
+```bash
+composer install
+composer test     # PHPUnit
+composer stan     # PHPStan, level 8
+bash scripts/fetch-ooxml-schemas.sh && php scripts/conformance/generate.php && bash scripts/conformance/xsd-check.sh
+```
+
+## Lizenz
+
+[MIT](../../LICENSE)

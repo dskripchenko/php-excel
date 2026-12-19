@@ -1,0 +1,7 @@
+parameters:
+    # Analyse under the minimum supported version: the developer's machine runs
+    # a newer PHP, and syntax newer than 8.2 would pass locally and break CI.
+    phpVersion: 80200
+    level: 8
+    paths:
+        - src
