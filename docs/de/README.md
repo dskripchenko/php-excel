@@ -18,7 +18,7 @@
 - **PDF.** Eine Arbeitsmappe über php-pdf drucken: Papier, Ausrichtung, Skalierung, Titelzeilen, Kopf- und Fußzeilen, Zahlenformate, bedingte Formate.
 - **Bilder, Diagramme, Schutz.** Bilder als PNG, JPEG und GIF; Säulen-, Balken-, Linien-, Flächen-, Kreis-, Ring- und Streudiagramme; Blattschutz mit gesalzenem Kennwort-Hash.
 - **Streaming-Reader.** Blätter, Zeilen, gemeinsame und Inline-Strings, Rich Text, Datum, Fehler, Formeln mit zwischengespeicherten Werten; Schutz vor Zip-Bomben und XML-Entities.
-- **Vorlagen.** `{{Platzhalter}}` ersetzen, Zellen setzen, Zeilen im Stil einer Musterzeile anhängen; der Rest des Pakets wird unverändert übernommen.
+- **Vorlagen.** `{{Platzhalter}}` ersetzen, Zellen setzen, Zeilen im Stil einer Musterzeile anhängen oder wiederholen; der Rest des Pakets wird unverändert übernommen.
 - **CSV.** Streaming-Reader und -Writer, Trennzeichenerkennung, BOM, alte Kodierungen, Schutz vor Formel-Injection.
 - **Gegen den Standard geprüft.** Die Ausgabe wird in der CI gegen das ECMA-376-Schema validiert und mit LibreOffice und openpyxl geöffnet.
 
@@ -206,6 +206,16 @@ Template::open('invoice-template.xlsx')
 
 `Template` bearbeitet jeweils ein Blatt im Speicher (bis 64 MB XML pro Blatt). `calcChain` entfällt, die Arbeitsmappe wird beim Öffnen neu berechnet.
 
+#### Zeile wiederholen
+
+```php
+Template::open('invoice-template.xlsx')
+    ->repeat('Items', 5, $lines)    // Zeile 5 ist die Vorlage: {{name}}, {{qty}}, {{price}}, {{customer.city}}, {{_index}}
+    ->save('invoice.xlsx');
+```
+
+Zeile 5 wird zu einer Zeile je Element, die Zeilen darunter rutschen nach unten; ohne Elemente entfällt die Mustermarke. Alles, was auf das Blatt verweist, zieht mit: Formeln in allen Blättern, verbundene Zellen, bedingte Formate, Datenüberprüfung, Links, Filter, definierte Namen, Diagrammbereiche und die Position von Bildern. Ein relativer Bezug in der Mustermarke wandert mit jeder Kopie, wie beim Kopieren und Einfügen der Zeile (`=B5*C5` wird zu `=B6*C6`); in einer Summe darunter wächst `SUM(D5:D5)` und umfasst alle Kopien. Die Wiederholung läuft vor `replace`, `set` und `appendRows`, deren Zelladressen sich daher auf das fertige Layout beziehen. Ein Blatt mit Tabelle oder Kommentaren lässt sich nicht wiederholen, ebenso wenig ein verbundener Bereich, der die Musterzeile und eine weitere Zeile umfasst. In einem Diagramm zwischengespeicherte Zahlen werden beim Öffnen der Datei aktualisiert.
+
 ### CSV
 
 ```php
@@ -225,7 +235,7 @@ php-excel ist für Aufgaben gedacht, bei denen ein Server die Datei erzeugt oder
 
 ## Stand und Pläne
 
-Das Paket ist in Entwicklung und noch nicht veröffentlicht. Vor dem ersten Release geplant: wiederholte Zeilen in Vorlagen. Der Laravel-Adapter ist ein eigenes Paket, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
+Das Paket ist in Entwicklung und noch nicht veröffentlicht. Der Laravel-Adapter ist ein eigenes Paket, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
 
 ## Entwicklung
 

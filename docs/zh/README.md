@@ -18,7 +18,7 @@
 - **PDF。** 通过 php-pdf 打印工作簿：纸张、方向、缩放、标题行、页眉页脚、数字格式、条件格式。
 - **图片、图表、保护。** PNG、JPEG 和 GIF 图片；柱形、条形、折线、面积、饼图、圆环和散点图表；带加盐密码哈希的工作表保护。
 - **流式读取。** 工作表、行、共享和内联字符串、富文本、日期、错误、带缓存值的公式；防御 zip 炸弹和 XML 实体。
-- **模板。** 在现有工作簿中替换 `{{占位符}}`、设置单元格、按样板行样式追加行；包中其余部分原样复制。
+- **模板。** 在现有工作簿中替换 `{{占位符}}`、设置单元格、按样板行样式追加或重复行；包中其余部分原样复制。
 - **CSV。** 流式读写，自动识别分隔符、BOM、旧编码，防止公式注入。
 - **按标准检查。** 输出在 CI 中按 ECMA-376 架构验证，并由 LibreOffice 和 openpyxl 打开。
 
@@ -206,6 +206,16 @@ Template::open('invoice-template.xlsx')
 
 `Template` 每次在内存中编辑一个工作表（每表最多 64 MB XML）。`calcChain` 会被丢弃，工作簿在打开时重新计算。
 
+#### 重复一行
+
+```php
+Template::open('invoice-template.xlsx')
+    ->repeat('Items', 5, $lines)    // 第 5 行是样板：{{name}}、{{qty}}、{{price}}、{{customer.city}}、{{_index}}
+    ->save('invoice.xlsx');
+```
+
+第 5 行会为每个元素生成一行，下面的行随之下移；没有元素时样板行会被删除。所有指向该工作表的内容都会跟着移动：所有工作表中的公式、合并单元格、条件格式、数据验证、链接、筛选、定义名称、图表区域和图片位置。样板行中的相对引用随每个副本移动，与复制粘贴该行时一样（`=B5*C5` 变为 `=B6*C6`）；下方合计行中的 `SUM(D5:D5)` 会扩展到所有副本。重复在 `replace`、`set` 和 `appendRows` 之前执行，因此它们的单元格地址指的是最终布局。带表格或批注的工作表不能重复，包含样板行和其他行的合并区域也不行。图表中缓存的数字在打开文件时刷新。
+
 ### CSV
 
 ```php
@@ -225,7 +235,7 @@ php-excel 适用于由服务器生成或解析文件的场景：导出、报表�
 
 ## 状态与计划
 
-本包正在开发中，尚未发布。首个版本之前计划：模板中的重复行。Laravel 适配器是独立包 [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel)。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
+本包正在开发中，尚未发布。Laravel 适配器是独立包 [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel)。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
 
 ## 开发
 

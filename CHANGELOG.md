@@ -33,6 +33,9 @@ First public development version; nothing is tagged yet.
   duplicates, text, blanks, errors, colour scales).
 - Pictures (PNG, JPEG, GIF) and charts (column, bar, line, area, pie, doughnut,
   scatter) placed on a sheet with `addImage` and `addChart`.
+- `Template::repeat` turns a model row into a row for each item and moves the
+  rows below, keeping formulas, merges, conditional formats, validation, links,
+  filters, defined names, chart ranges and picture anchors true.
 - Sheet protection (`Xlsx\SheetProtection`) with a salted SHA-512 password
   hash and a list of allowed actions.
 - The writer accepts `Value\CellError` and writes error cells.

@@ -18,7 +18,7 @@
 - **PDF.** Print a workbook through php-pdf: paper, orientation, scale, title rows, headers and footers, number formats, conditional formats.
 - **Pictures, charts, protection.** PNG, JPEG and GIF pictures; column, bar, line, area, pie, doughnut and scatter charts; sheet protection with a salted password hash.
 - **Streaming reader.** Sheets, rows, shared and inline strings, rich text, dates, errors, formulas with cached values; limits against zip bombs and XML entities.
-- **Templates.** Fill `{{placeholders}}`, set cells, append rows in the style of a model row in an existing workbook; the rest of the package is copied through.
+- **Templates.** Fill `{{placeholders}}`, set cells, append or repeat rows in the style of a model row in an existing workbook; the rest of the package is copied through.
 - **CSV.** Streaming reader and writer, delimiter detection, BOM, legacy encodings, formula-injection guard.
 - **Checked against the standard.** Output is validated against the ECMA-376 schema and opened by LibreOffice and openpyxl in CI.
 
@@ -206,6 +206,16 @@ Template::open('invoice-template.xlsx')
 
 `Template` edits one sheet at a time in memory (up to 64 MB of XML per sheet). `calcChain` is dropped and the workbook is set to recalculate on open.
 
+#### Repeat a row
+
+```php
+Template::open('invoice-template.xlsx')
+    ->repeat('Items', 5, $lines)    // row 5 is the model: {{name}}, {{qty}}, {{price}}, {{customer.city}}, {{_index}}
+    ->save('invoice.xlsx');
+```
+
+Row 5 becomes one row for each item, and the rows below move down; with no items the model row is removed. Everything that points at the sheet follows: formulas in every sheet, merged cells, conditional formats, validation, links, filters, defined names, chart ranges and the position of pictures. A relative reference in the model row moves with each copy, as when the row is copied and pasted (`=B5*C5` becomes `=B6*C6`); in a total below, `SUM(D5:D5)` grows to cover all the copies. The repetition runs before `replace`, `set` and `appendRows`, so their cell references are to the finished layout. A sheet with a table or with comments cannot be repeated, and neither can a merged range that includes the model row and another row. Numbers cached inside a chart are refreshed when the file is opened.
+
 ### CSV
 
 ```php
@@ -225,7 +235,7 @@ php-excel is for the jobs where a file is produced or consumed by a server: expo
 
 ## Status and plans
 
-The package is under development and not released yet. Planned before the first release: repeating rows in templates. The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
+The package is under development and not released yet. The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
 
 ## Development
 

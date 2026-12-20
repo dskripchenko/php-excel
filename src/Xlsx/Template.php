@@ -44,6 +44,8 @@ final class Template
     private array $sets = [];
     /** @var list<array{0: string|int, 1: list<array<array-key, mixed>>, 2: ?int}> */
     private array $appends = [];
+    /** @var list<array{0: string|int, 1: int, 2: list<array<string, mixed>>}> */
+    private array $repeats = [];
     private ?string $tempFile = null;
 
     private function __construct(private readonly string $path)
@@ -133,6 +135,63 @@ final class Template
         return $this;
     }
 
+    /**
+     * Turns the model row into one row for each item: {{placeholders}} in the
+     * copy take the item's values, and the rows below move down. The model row
+     * is removed when there are no items. Formulas, merged cells, conditional
+     * formats, validation, links, filters, defined names and charts in the
+     * whole workbook follow the move; a relative reference in the model row
+     * moves with each copy, as when the row is copied and pasted. In a footer,
+     * a range that ends at the model row grows to cover all the copies.
+     *
+     * Nested arrays are reachable as {{customer.name}}; {{_index}} is the
+     * number of the item, from 1. The repetition happens before replace, set
+     * and appendRows, so their references are to the finished layout. When a
+     * sheet is repeated more than once, each row number is a row of the sheet
+     * as the earlier repetitions left it.
+     *
+     * A sheet with a table or with comments cannot be repeated. A conditional
+     * format or validation that the sheet keeps in an extension is moved, but
+     * the numbers cached inside a chart are not recalculated until the file
+     * is opened.
+     *
+     * @param iterable<mixed> $items
+     */
+    public function repeat(string|int $sheet, int $templateRow, iterable $items): static
+    {
+        if ($templateRow < 1 || $templateRow > Ref::MAX_ROWS) {
+            throw new InvalidArgumentException('The template row is a row number from 1.');
+        }
+        $list = [];
+        foreach ($items as $item) {
+            if (!is_array($item)) {
+                throw new InvalidArgumentException('An item is an array of values keyed by placeholder name.');
+            }
+            $list[] = self::flatten($item) + ['_index' => count($list) + 1];
+        }
+        $this->repeats[] = [$sheet, $templateRow, $list];
+
+        return $this;
+    }
+
+    /**
+     * @param array<array-key, mixed> $values
+     * @return array<string, mixed>
+     */
+    private static function flatten(array $values, string $prefix = ''): array
+    {
+        $out = [];
+        foreach ($values as $k => $v) {
+            if (is_array($v)) {
+                $out += self::flatten($v, $prefix . $k . '.');
+            } else {
+                $out[$prefix . $k] = $v;
+            }
+        }
+
+        return $out;
+    }
+
     public function save(string $path): void
     {
         $temp = $path . '.' . bin2hex(random_bytes(4)) . '.part';
@@ -178,13 +237,13 @@ final class Template
             $styles = $stylesXml === false ? null : new StylesPatch($stylesXml);
 
             /** @var array<string, string> $replaced part name => new content */
-            $replaced = [];
+            $replaced = $this->applyRepeats($zip, $sst, $styles);
             foreach ($this->reader->sheets() as $info) {
                 $ops = $this->opsFor($info);
                 if ($ops === null) {
                     continue;
                 }
-                $xml = $zip->getFromName($info->part);
+                $xml = $replaced[$info->part] ?? $zip->getFromName($info->part);
                 if ($xml === false) {
                     throw new InvalidFileException("The archive has no part \"{$info->part}\".");
                 }
@@ -216,14 +275,14 @@ final class Template
             if (str_ends_with($name, '/') || $name === 'xl/calcChain.xml') {
                 continue;
             }
-            if (isset($replaced[$name])) {
+            if ($name === $workbookPart) {
+                $dst->addString($name, $this->recalculateOnLoad($replaced[$name] ?? (string) $zip->getFromIndex($i)));
+            } elseif (isset($replaced[$name])) {
                 $dst->addString($name, $replaced[$name]);
             } elseif ($name === '[Content_Types].xml') {
                 $dst->addString($name, preg_replace('~<Override\b[^>]*calcChain[^>]*/>~', '', (string) $zip->getFromIndex($i)) ?? '');
             } elseif ($name === $relsPart) {
                 $dst->addString($name, preg_replace('~<Relationship\b[^>]*calcChain[^>]*/>~', '', (string) $zip->getFromIndex($i)) ?? '');
-            } elseif ($name === $workbookPart) {
-                $dst->addString($name, $this->recalculateOnLoad((string) $zip->getFromIndex($i)));
             } else {
                 $dst->beginEntry($name);
                 $stream = $zip->getStream($name);
@@ -242,6 +301,93 @@ final class Template
             }
         }
         $dst->finish();
+    }
+
+    /**
+     * @param list<string> $sst
+     * @return array<string, string> part name => new content
+     */
+    private function applyRepeats(ZipArchive $zip, array $sst, ?StylesPatch $styles): array
+    {
+        /** @var array<string, string> $parts */
+        $parts = [];
+        if ($this->repeats === []) {
+            return $parts;
+        }
+        $read = static function (string $name) use ($zip, &$parts): string {
+            $xml = $parts[$name] ?? $zip->getFromName($name);
+            if ($xml === false) {
+                throw new InvalidFileException("The archive has no part \"{$name}\".");
+            }
+            if (strlen($xml) > self::MAX_SHEET_BYTES) {
+                throw new InvalidFileException("\"{$name}\" is too large to edit as a template; write it with Writer instead.");
+            }
+
+            return $xml;
+        };
+        $dateStyle = static fn (int $base, bool $time): int => $styles?->dateFormat($base, $time) ?? $base;
+        $workbook = $this->reader->workbookPart();
+
+        foreach ($this->repeats as [$ref, $row, $items]) {
+            $info = $this->find($ref);
+            $repeat = new RowRepeat($info->name, $row, count($items));
+            $parts[$info->part] = $repeat->sheet(
+                $read($info->part),
+                $items,
+                fn (DOMDocument $doc, DOMElement $cell, array $item) => $this->replaceInCell($doc, $cell, $item, $sst, $dateStyle),
+            );
+            foreach ($this->reader->sheets() as $other) {
+                if ($other->part !== $info->part && ($new = $repeat->otherSheet($read($other->part))) !== null) {
+                    $parts[$other->part] = $new;
+                }
+            }
+            if (($new = $repeat->workbook($read($workbook))) !== null) {
+                $parts[$workbook] = $new;
+            }
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $name = (string) $zip->getNameIndex($i);
+                if (preg_match('~^xl/charts/chart[^/]*\.xml$~', $name) === 1 && ($new = $repeat->chart($read($name))) !== null) {
+                    $parts[$name] = $new;
+                }
+            }
+            $drawing = $this->drawingOf($zip, $info->part);
+            if ($drawing !== null && ($new = $repeat->drawing($read($drawing))) !== null) {
+                $parts[$drawing] = $new;
+            }
+        }
+
+        return $parts;
+    }
+
+    private function find(string|int $sheet): SheetInfo
+    {
+        foreach ($this->reader->sheets() as $info) {
+            if (is_int($sheet) ? $sheet === $info->index : strcasecmp($sheet, $info->name) === 0) {
+                return $info;
+            }
+        }
+
+        throw new InvalidArgumentException('There is no sheet "' . $sheet . '".');
+    }
+
+    private function drawingOf(ZipArchive $zip, string $sheetPart): ?string
+    {
+        $rels = $zip->getFromName(dirname($sheetPart) . '/_rels/' . basename($sheetPart) . '.rels');
+        if ($rels === false || preg_match('~<Relationship\b[^>]*\bType="[^"]*/drawing"[^>]*>~', $rels, $tag) !== 1
+            || preg_match('~\bTarget="([^"]+)"~', $tag[0], $target) !== 1) {
+            return null;
+        }
+        $path = str_starts_with($target[1], '/') ? ltrim($target[1], '/') : dirname($sheetPart) . '/' . $target[1];
+        $out = [];
+        foreach (explode('/', $path) as $seg) {
+            if ($seg === '..') {
+                array_pop($out);
+            } elseif ($seg !== '.' && $seg !== '') {
+                $out[] = $seg;
+            }
+        }
+
+        return implode('/', $out);
     }
 
     private function recalculateOnLoad(string $xml): string
