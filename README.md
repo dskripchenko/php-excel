@@ -185,7 +185,7 @@ php-excel is for the jobs where a file is produced or consumed by a server: expo
 
 ## Status and plans
 
-The package is under development and not released yet. Planned before the first release: repeating rows in templates, images, charts and sheet protection. The Laravel adapter will be a separate package, `laravel-php-excel`. The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
+The package is under development and not released yet. Planned before the first release: repeating rows in templates, images, charts and sheet protection. The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
 
 ## Development
 

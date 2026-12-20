@@ -185,7 +185,7 @@ php-excel 适用于由服务器生成或解析文件的场景：导出、报表�
 
 ## 状态与计划
 
-本包正在开发中，尚未发布。首个版本之前计划：模板中的重复行、图片、图表和工作表保护。Laravel 适配器将作为独立包 `laravel-php-excel` 提供。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
+本包正在开发中，尚未发布。首个版本之前计划：模板中的重复行、图片、图表和工作表保护。Laravel 适配器是独立包 [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel)。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
 
 ## 开发
 
