@@ -6,6 +6,7 @@ namespace Dskripchenko\PhpExcel\Xlsx;
 
 use Dskripchenko\PhpExcel\Support\ExcelDate;
 use Dskripchenko\PhpExcel\Support\Xml;
+use Dskripchenko\PhpExcel\Value\CellError;
 use Dskripchenko\PhpExcel\Value\Formula;
 
 /** The XML of a single cell, shared by the streaming writer and the template editor. */
@@ -35,9 +36,21 @@ final class CellXml
             $value instanceof \DateTimeInterface => '<c r="' . $ref . '" s="' . $dateStyle(ExcelDate::hasTime($value)) . '"><v>'
                 . self::number(ExcelDate::toSerial($value)) . '</v></c>',
             $value instanceof Formula => self::formula($ref, $s, $value),
+            $value instanceof CellError => self::error($ref, $s, $value),
             $value instanceof \Stringable => self::string($ref, $s, (string) $value),
             default => throw new \InvalidArgumentException('A cell cannot hold a value of type ' . get_debug_type($value) . '.'),
         };
+    }
+
+    private const ERRORS = ['#NULL!', '#DIV/0!', '#VALUE!', '#REF!', '#NAME?', '#NUM!', '#N/A', '#GETTING_DATA'];
+
+    private static function error(string $ref, string $s, CellError $error): string
+    {
+        if (!in_array($error->code, self::ERRORS, true)) {
+            throw new \InvalidArgumentException('"' . $error->code . '" is not an Excel error value.');
+        }
+
+        return '<c r="' . $ref . '"' . $s . ' t="e"><v>' . $error->code . '</v></c>';
     }
 
     /** @param string $s an attribute string such as ' s="3"', or '' */

@@ -59,6 +59,23 @@ final class ReaderTest extends TestCase
         $this->assertSame([[1]], array_values(iterator_to_array($r->rows(1))));
     }
 
+    public function testErrorValuesRoundTrip(): void
+    {
+        $book = Writer::toFile($this->path);
+        $book->addSheet('E')->addRow([new CellError('#N/A'), new CellError('#DIV/0!')]);
+        $book->close();
+
+        $rows = iterator_to_array(Reader::open($this->path)->rows());
+        $this->assertEquals([new CellError('#N/A'), new CellError('#DIV/0!')], $rows[1]);
+    }
+
+    public function testAnUnknownErrorValueIsRejected(): void
+    {
+        $book = Writer::toFile($this->path);
+        $this->expectException(\InvalidArgumentException::class);
+        $book->addSheet('E')->addRow([new CellError('#WRONG')]);
+    }
+
     public function testFormulasAreReadWithTheirCachedValue(): void
     {
         $book = Writer::toFile($this->path);

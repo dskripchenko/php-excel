@@ -20,8 +20,14 @@
         "ext-zip": "*"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.5",
-        "phpstan/phpstan": "^2.0"
+        "dskripchenko/php-pdf": "^1.30",
+        "dskripchenko/php-pdf-fonts-liberation": "^1.1",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^11.5"
+    },
+    "suggest": {
+        "dskripchenko/php-pdf": "Print workbooks to PDF with Pdf\\Printer",
+        "dskripchenko/php-pdf-fonts-liberation": "Cyrillic, Greek and extended Latin text in printed PDFs"
     },
     "autoload": {
         "psr-4": {

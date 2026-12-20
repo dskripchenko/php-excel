@@ -104,7 +104,7 @@ final class SheetWriter
 
     /**
      * Appends a row. A cell is a string, number, bool, DateTimeInterface,
-     * Formula, Hyperlink, null (an empty cell), or a Cell carrying its own
+     * CellError, Formula, Hyperlink, null (an empty cell), or a Cell carrying its own
      * style. A cell without a style takes the row's, or else its column's.
      *
      * @param array<array-key, mixed> $cells
