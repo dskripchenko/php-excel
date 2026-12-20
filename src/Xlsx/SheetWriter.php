@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Dskripchenko\PhpExcel\Xlsx;
 
 use DateTimeInterface;
+use Dskripchenko\PhpExcel\Drawing\Chart;
+use Dskripchenko\PhpExcel\Drawing\Image;
 use Dskripchenko\PhpExcel\Page\PageSetup;
 use Dskripchenko\PhpExcel\Rule\Conditional;
 use Dskripchenko\PhpExcel\Rule\Validation;
@@ -28,6 +30,7 @@ final class SheetWriter
 {
     private const FLUSH_AT = 65536;
         private const MAX_LINKS = 65530;
+    private const MAX_DRAWINGS = 1000;
     private const NS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
     private const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 
@@ -45,6 +48,8 @@ final class SheetWriter
     private array $conditionals = [];
     /** @var list<array{0: string, 1: Validation}> */
     private array $validations = [];
+    /** @var list<array{kind: string, object: Image|Chart, row: int, col: int, dx: int, dy: int, w: int, h: int, descr: ?string}> */
+    private array $drawings = [];
     private bool $filter = false;
     private ?string $filterRange = null;
     private int $filterHeaderRow = 1;
@@ -268,6 +273,59 @@ final class SheetWriter
         return $this->links;
     }
 
+    /**
+     * Places a picture with its top left corner in a cell, at its own size unless a width or a height in pixels is
+     * given; with one of them the other keeps the proportions.
+     */
+    public function addImage(Image $image, string $cell, ?int $width = null, ?int $height = null, int $offsetX = 0, int $offsetY = 0, ?string $description = null): static
+    {
+        $this->assertOpen();
+        if ($width === null && $height === null) {
+            [$width, $height] = [$image->width, $image->height];
+        } elseif ($width === null) {
+            $width = max(1, (int) round($image->width * $height / $image->height));
+        } elseif ($height === null) {
+            $height = max(1, (int) round($image->height * $width / $image->width));
+        }
+
+        return $this->place('image', $image, $cell, $width, (int) $height, $offsetX, $offsetY, $description);
+    }
+
+    /** Places a chart with its top left corner in a cell; the size is in pixels. */
+    public function addChart(Chart $chart, string $cell, int $width = 480, int $height = 288, int $offsetX = 0, int $offsetY = 0): static
+    {
+        $this->assertOpen();
+
+        return $this->place('chart', $chart, $cell, $width, $height, $offsetX, $offsetY, null);
+    }
+
+    private function place(string $kind, Image|Chart $object, string $cell, int $w, int $h, int $dx, int $dy, ?string $descr): static
+    {
+        if ($w < 1 || $h < 1 || $w > 4000 || $h > 4000) {
+            throw new InvalidArgumentException('A picture or chart is 1 to 4000 pixels wide and tall.');
+        }
+        if ($dx < 0 || $dy < 0 || $dx > 4000 || $dy > 4000) {
+            throw new InvalidArgumentException('The offset in a cell is 0 to 4000 pixels.');
+        }
+        if (count($this->drawings) >= self::MAX_DRAWINGS) {
+            throw new LogicException('A sheet holds at most ' . self::MAX_DRAWINGS . ' pictures and charts.');
+        }
+        [$row, $col] = Ref::parseCell($cell);
+        $this->drawings[] = ['kind' => $kind, 'object' => $object, 'row' => $row - 1, 'col' => $col - 1, 'dx' => $dx, 'dy' => $dy, 'w' => $w, 'h' => $h, 'descr' => $descr];
+
+        return $this;
+    }
+
+    /**
+     * @internal Read by the workbook writer.
+     *
+     * @return list<array{kind: string, object: Image|Chart, row: int, col: int, dx: int, dy: int, w: int, h: int, descr: ?string}>
+     */
+    public function drawings(): array
+    {
+        return $this->drawings;
+    }
+
     public function pageSetup(): PageSetup
     {
         return $this->options->pageSetup();
@@ -285,6 +343,9 @@ final class SheetWriter
             return;
         }
         $this->buf .= '</sheetData>';
+        if ($this->options->protection() !== null) {
+            $this->buf .= $this->options->protection()->toXml();
+        }
 
         if ($this->filter) {
             $this->filterResolved = $this->filterRange
@@ -331,14 +392,17 @@ final class SheetWriter
             $this->buf .= '</hyperlinks>';
         }
         $this->buf .= $this->printXml($this->options->pageSetup());
+        if ($this->drawings !== []) {
+            $this->buf .= '<drawing r:id="rId' . (count(array_filter($this->links, static fn (array $l): bool => !$l['internal'])) + 1) . '"/>';
+        }
         $this->buf .= '</worksheet>';
         $this->flush();
         $this->zip->endEntry();
         $this->closed = true;
     }
 
-    /** Relationship part for the external links, or null when there are none. */
-    public function relationshipsXml(): ?string
+    /** Relationship part for the external links and the drawing, or null when there are none. */
+    public function relationshipsXml(?int $drawingNumber = null): ?string
     {
         $x = '';
         $rid = 0;
@@ -347,6 +411,10 @@ final class SheetWriter
                 $x .= '<Relationship Id="rId' . ++$rid . '" Type="' . self::NS_R . '/hyperlink" Target="'
                     . Xml::attr($l['target']) . '" TargetMode="External"/>';
             }
+        }
+
+        if ($drawingNumber !== null) {
+            $x .= '<Relationship Id="rId' . (++$rid) . '" Type="' . self::NS_R . '/drawing" Target="../drawings/drawing' . $drawingNumber . '.xml"/>';
         }
 
         return $x === '' ? null : '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"

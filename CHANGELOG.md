@@ -31,6 +31,10 @@ First public development version; nothing is tagged yet.
   title rows, header and footer, Excel number formats, fonts, fills, borders,
   merged cells and conditional formats (cell rules, top and bottom, average,
   duplicates, text, blanks, errors, colour scales).
+- Pictures (PNG, JPEG, GIF) and charts (column, bar, line, area, pie, doughnut,
+  scatter) placed on a sheet with `addImage` and `addChart`.
+- Sheet protection (`Xlsx\SheetProtection`) with a salted SHA-512 password
+  hash and a list of allowed actions.
 - The writer accepts `Value\CellError` and writes error cells.
 - CSV reader and writer with delimiter detection, BOM, legacy encodings and a
   formula-injection guard.

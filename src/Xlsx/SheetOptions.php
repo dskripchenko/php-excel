@@ -33,6 +33,7 @@ final class SheetOptions
     private ?float $defaultRowHeight = null;
     private ?float $defaultColumnWidth = null;
     private PageSetup $page;
+    private ?SheetProtection $protection = null;
 
     public function __construct()
     {
@@ -154,6 +155,20 @@ final class SheetOptions
         $c->page = $page;
 
         return $c;
+    }
+
+    /** Locks the sheet; cells styled with locked(false) stay editable. */
+    public function protect(?SheetProtection $protection): self
+    {
+        $c = clone $this;
+        $c->protection = $protection;
+
+        return $c;
+    }
+
+    public function protection(): ?SheetProtection
+    {
+        return $this->protection;
     }
 
     /** @return array<int, array{max: int, width: ?float, style: ?Style, hidden: bool}> */

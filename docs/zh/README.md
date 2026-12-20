@@ -16,6 +16,7 @@
 - **规则。** 数据验证（列表、数字、日期、文本长度、公式）和条件格式（单元格规则、重复值、最大和最小值、色阶、数据条、图标集）。
 - **打印设置。** 方向、纸张大小、缩放到页数、页边距、页眉页脚、打印区域、重复的行和列。
 - **PDF。** 通过 php-pdf 打印工作簿：纸张、方向、缩放、标题行、页眉页脚、数字格式、条件格式。
+- **图片、图表、保护。** PNG、JPEG 和 GIF 图片；柱形、条形、折线、面积、饼图、圆环和散点图表；带加盐密码哈希的工作表保护。
 - **流式读取。** 工作表、行、共享和内联字符串、富文本、日期、错误、带缓存值的公式；防御 zip 炸弹和 XML 实体。
 - **模板。** 在现有工作簿中替换 `{{占位符}}`、设置单元格、按样板行样式追加行；包中其余部分原样复制。
 - **CSV。** 流式读写，自动识别分隔符、BOM、旧编码，防止公式注入。
@@ -113,6 +114,45 @@ $book->addSheet('Report', SheetOptions::new()->page(
 
 设置保存在文件中；Excel 和 LibreOffice 打印时会使用。
 
+### 图片和图表
+
+```php
+use Dskripchenko\PhpExcel\Drawing\{Chart, Image};
+
+$sheet = $book->addSheet('Sales');
+$sheet->addRow(['Region', 'Q1', 'Q2']);
+$sheet->addRow(['North', 10, 14]);
+$sheet->addRow(['South', 20, 18]);
+
+$sheet->addImage(Image::fromFile('logo.png'), 'F1', width: 120);   // 高度按比例计算
+$sheet->addChart(
+    Chart::column()
+        ->title('按地区')
+        ->axisTitles('地区', '数量')
+        ->series('B2:B3', 'Q1', categories: 'A2:A3')
+        ->series('C2:C3', 'Q2', categories: 'A2:A3'),
+    'F8',
+    width: 480,
+    height: 288,
+);
+```
+
+图片支持 PNG、JPEG 和 GIF；同一张图片使用两次只存储一份。图表支持柱形图、条形图、折线图、面积图、饼图、圆环图和散点图，可设置标题、坐标轴标题、图例、堆积和平滑变体以及每个系列的颜色。图表从单元格区域读取数据，区域可以在另一个工作表上（`'Other'!B2:B9`）。如果文件会在不重新计算的查看器中显示，请给系列传入 `cache:` 和 `categoryCache:`。两个方法都作用于正在写入的工作表，因此要在下一次 `addSheet` 之前调用。
+
+### 工作表保护
+
+```php
+use Dskripchenko\PhpExcel\Xlsx\SheetProtection;
+
+$book->addSheet('Form', SheetOptions::new()->protect(
+    SheetProtection::new()
+        ->password('secret')
+        ->allow('sort', 'autoFilter', 'formatColumns'),
+));
+$sheet->addRow(['Locked', new Cell('Editable', Style::new()->locked(false))]);
+```
+
+密码与 Excel 一样以加盐的 SHA-512 哈希保存；不调用 `password()` 时工作表仍被锁定，但任何人都可以取消保护。保护用于防止误改，不是加密：数据在文件中仍可读取。
 ### 打印为 PDF
 
 `Pdf\Printer` 通过 [php-pdf](https://github.com/dskripchenko/php-pdf) 打印工作簿。每个可见工作表成为一个分节，带有各自的纸张、方向、页边距、缩放、重复标题行、页眉和页脚。单元格按 Excel 的格式显示数值（带分节、条件、颜色的数字格式，日期、分数、科学计数和经过时间），并包含字体、填充、边框、对齐、合并单元格和打印网格线。
@@ -185,7 +225,7 @@ php-excel 适用于由服务器生成或解析文件的场景：导出、报表�
 
 ## 状态与计划
 
-本包正在开发中，尚未发布。首个版本之前计划：模板中的重复行、图片、图表和工作表保护。Laravel 适配器是独立包 [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel)。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
+本包正在开发中，尚未发布。首个版本之前计划：模板中的重复行。Laravel 适配器是独立包 [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel)。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
 
 ## 开发
 

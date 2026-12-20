@@ -16,6 +16,7 @@
 - **Regeln.** Datenüberprüfung (Listen, Zahlen, Datum, Textlänge, Formeln) und bedingte Formatierung (Zellregeln, Duplikate, Größte und Kleinste, Farbskalen, Datenbalken, Symbolsätze).
 - **Drucken.** Ausrichtung, Papierformat, Anpassen auf Seiten, Ränder, Kopf- und Fußzeilen, Druckbereich, Wiederholungszeilen und -spalten.
 - **PDF.** Eine Arbeitsmappe über php-pdf drucken: Papier, Ausrichtung, Skalierung, Titelzeilen, Kopf- und Fußzeilen, Zahlenformate, bedingte Formate.
+- **Bilder, Diagramme, Schutz.** Bilder als PNG, JPEG und GIF; Säulen-, Balken-, Linien-, Flächen-, Kreis-, Ring- und Streudiagramme; Blattschutz mit gesalzenem Kennwort-Hash.
 - **Streaming-Reader.** Blätter, Zeilen, gemeinsame und Inline-Strings, Rich Text, Datum, Fehler, Formeln mit zwischengespeicherten Werten; Schutz vor Zip-Bomben und XML-Entities.
 - **Vorlagen.** `{{Platzhalter}}` ersetzen, Zellen setzen, Zeilen im Stil einer Musterzeile anhängen; der Rest des Pakets wird unverändert übernommen.
 - **CSV.** Streaming-Reader und -Writer, Trennzeichenerkennung, BOM, alte Kodierungen, Schutz vor Formel-Injection.
@@ -113,6 +114,45 @@ $book->addSheet('Report', SheetOptions::new()->page(
 
 Die Einstellungen werden in der Datei gespeichert; Excel und LibreOffice verwenden sie beim Drucken.
 
+### Bilder und Diagramme
+
+```php
+use Dskripchenko\PhpExcel\Drawing\{Chart, Image};
+
+$sheet = $book->addSheet('Sales');
+$sheet->addRow(['Region', 'Q1', 'Q2']);
+$sheet->addRow(['North', 10, 14]);
+$sheet->addRow(['South', 20, 18]);
+
+$sheet->addImage(Image::fromFile('logo.png'), 'F1', width: 120);   // die Höhe behält das Seitenverhältnis
+$sheet->addChart(
+    Chart::column()
+        ->title('Nach Region')
+        ->axisTitles('Region', 'Stück')
+        ->series('B2:B3', 'Q1', categories: 'A2:A3')
+        ->series('C2:C3', 'Q2', categories: 'A2:A3'),
+    'F8',
+    width: 480,
+    height: 288,
+);
+```
+
+Bilder sind PNG, JPEG oder GIF; ein zweimal verwendetes Bild wird nur einmal gespeichert. Diagramme: Säulen, Balken, Linien, Flächen, Kreis, Ring und Streuung, mit Titel, Achsentiteln, Legende, gestapelten und geglätteten Varianten und einer Farbe je Reihe. Ein Diagramm liest seine Zahlen aus Zellbereichen, auch von einem anderen Blatt (`'Other'!B2:B9`). Wird die Datei in einem Viewer ohne Neuberechnung gezeigt, geben Sie der Reihe `cache:` und `categoryCache:` mit. Beide Methoden wirken auf das Blatt, das gerade geschrieben wird; rufen Sie sie vor dem nächsten `addSheet` auf.
+
+### Blattschutz
+
+```php
+use Dskripchenko\PhpExcel\Xlsx\SheetProtection;
+
+$book->addSheet('Form', SheetOptions::new()->protect(
+    SheetProtection::new()
+        ->password('secret')
+        ->allow('sort', 'autoFilter', 'formatColumns'),
+));
+$sheet->addRow(['Locked', new Cell('Editable', Style::new()->locked(false))]);
+```
+
+Das Kennwort wird wie in Excel als gesalzener SHA-512-Hash gespeichert; ohne `password()` ist das Blatt gesperrt, aber jeder kann den Schutz aufheben. Der Schutz verhindert versehentliche Änderungen und ist keine Verschlüsselung: Die Daten bleiben in der Datei lesbar.
 ### Als PDF drucken
 
 `Pdf\Printer` druckt eine Arbeitsmappe mit [php-pdf](https://github.com/dskripchenko/php-pdf). Jedes sichtbare Blatt wird zu einem Abschnitt mit eigenem Papier, eigener Ausrichtung, eigenen Rändern, Skalierung, wiederholten Titelzeilen sowie Kopf- und Fußzeile. Zellen zeigen ihre Werte so, wie Excel sie formatiert (Zahlenformate mit Abschnitten, Bedingungen, Farben, Datum, Brüche, wissenschaftliche Schreibweise und verstrichene Zeit), mit Schriften, Füllungen, Rahmen, Ausrichtung, verbundenen Zellen und Gitternetzlinien.
@@ -185,7 +225,7 @@ php-excel ist für Aufgaben gedacht, bei denen ein Server die Datei erzeugt oder
 
 ## Stand und Pläne
 
-Das Paket ist in Entwicklung und noch nicht veröffentlicht. Vor dem ersten Release geplant: wiederholte Zeilen in Vorlagen, Bilder, Diagramme und Blattschutz. Der Laravel-Adapter ist ein eigenes Paket, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
+Das Paket ist in Entwicklung und noch nicht veröffentlicht. Vor dem ersten Release geplant: wiederholte Zeilen in Vorlagen. Der Laravel-Adapter ist ein eigenes Paket, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
 
 ## Entwicklung
 

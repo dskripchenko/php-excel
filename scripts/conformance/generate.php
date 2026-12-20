@@ -7,6 +7,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/../../vendor/autoload.php';
 
+use Dskripchenko\PhpExcel\Drawing\Chart;
+use Dskripchenko\PhpExcel\Drawing\Image;
 use Dskripchenko\PhpExcel\Page\PageSetup;
 use Dskripchenko\PhpExcel\Rule\Conditional;
 use Dskripchenko\PhpExcel\Rule\IconSet;
@@ -21,6 +23,7 @@ use Dskripchenko\PhpExcel\Value\Formula;
 use Dskripchenko\PhpExcel\Value\Hyperlink;
 use Dskripchenko\PhpExcel\Xlsx\DocumentProperties;
 use Dskripchenko\PhpExcel\Xlsx\SheetOptions;
+use Dskripchenko\PhpExcel\Xlsx\SheetProtection;
 use Dskripchenko\PhpExcel\Xlsx\Writer;
 use Dskripchenko\PhpExcel\Xlsx\WriterOptions;
 
@@ -72,6 +75,30 @@ $sales->validate('B2:B7', Validation::decimal(Operator::GreaterThanOrEqual, 0));
 $other = $book->addSheet('Second', SheetOptions::new()->hidden()->rightToLeft()->gridlines(false));
 for ($i = 1; $i <= 50; $i++) {
     $other->addRow([$i, $i * $i, new Formula("A{$i}+B{$i}", $i + $i * $i), "row {$i}"]);
+}
+$locked = $book->addSheet('Protected', SheetOptions::new()
+    ->protect(SheetProtection::new()->password('secret', str_repeat("\x07", 16))->allow('sort', 'autoFilter', 'formatColumns')));
+$locked->addRow(['Locked', new Cell('Editable', Style::new()->locked(false))]);
+
+$art = $book->addSheet('Drawings');
+$art->addRow(['Region', 'Q1', 'Q2']);
+$art->addRow(['North', 10, 14]);
+$art->addRow(['South', 20, 18]);
+$art->addRow(['East', 15, 21]);
+$art->addImage(Image::fromBytes((string) base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAIAAAADCAYAAAC56t6BAAAAEUlEQVR4nGP4z8Dwn4GBgQEAEBQCAH+fBBAAAAAASUVORK5CYII=')), 'A6', 64, null, 3, 3, 'Sample');
+foreach ([
+    ['D1', Chart::column()->title('Columns')->axisTitles('Region', 'Units')],
+    ['D17', Chart::bar()->stacked()],
+    ['L1', Chart::line()->smooth()->legend('bottom')],
+    ['L17', Chart::area()],
+    ['T1', Chart::pie()->title('Pie')],
+    ['T17', Chart::doughnut()],
+    ['AB1', Chart::scatter()],
+] as [$cell, $chart]) {
+    $art->addChart(
+        $chart->series('B2:B4', 'Q1', 'A2:A4', '1F4E78', 'B1', [10, 20, 15], ['North', 'South', 'East'])->series('C2:C4', 'Q2', 'A2:A4', null, 'C1'),
+        $cell,
+    );
 }
 $book->addSheet('Empty');
 $book->close();

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Validate the workbook, styles and every worksheet part of a workbook against
-# the ECMA-376 Transitional SpreadsheetML schema (scripts/fetch-ooxml-schemas.sh).
+# Validate the workbook, styles, worksheets, drawings and charts of a workbook
+# against the ECMA-376 Transitional schemas (scripts/fetch-ooxml-schemas.sh).
 #
 # Usage: scripts/conformance/xsd-check.sh [xlsx-file]
 #   default: build/conformance/reference.xlsx
@@ -31,11 +31,16 @@ summary="$(dirname "$XLSX")/summary-xsd.md"
 
 fail=0
 found=0
-for part in "$WORK"/xl/workbook.xml "$WORK"/xl/styles.xml "$WORK"/xl/worksheets/sheet*.xml; do
+for part in "$WORK"/xl/workbook.xml "$WORK"/xl/styles.xml "$WORK"/xl/worksheets/sheet*.xml "$WORK"/xl/drawings/drawing*.xml "$WORK"/xl/charts/chart*.xml; do
     [ -f "$part" ] || continue
     found=$((found + 1))
     name="${part#"$WORK"/}"
-    if "$XMLLINT" --noout --schema "$XSD_DIR/sml.xsd" "$part" 2> "$WORK/err.txt"; then
+    case "$name" in
+        xl/drawings/*) schema="$XSD_DIR/dml-spreadsheetDrawing.xsd" ;;
+        xl/charts/*) schema="$XSD_DIR/dml-chart.xsd" ;;
+        *) schema="$XSD_DIR/sml.xsd" ;;
+    esac
+    if "$XMLLINT" --noout --schema "$schema" "$part" 2> "$WORK/err.txt"; then
         echo "PASS $name"
         echo "| $name | pass |" >> "$summary"
     else

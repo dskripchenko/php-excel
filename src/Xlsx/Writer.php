@@ -6,6 +6,9 @@ namespace Dskripchenko\PhpExcel\Xlsx;
 
 use DateTimeImmutable;
 use DateTimeZone;
+use Dskripchenko\PhpExcel\Drawing\Chart;
+use Dskripchenko\PhpExcel\Drawing\DrawingXml;
+use Dskripchenko\PhpExcel\Drawing\Image;
 use Dskripchenko\PhpExcel\Support\Ref;
 use Dskripchenko\PhpExcel\Support\Xml;
 use Dskripchenko\PhpExcel\Zip\ZipStream;
@@ -40,6 +43,12 @@ final class Writer
     private array $definedNames = [];
     private DocumentProperties $properties;
     private bool $closed = false;
+    private int $drawingCount = 0;
+    private int $chartCount = 0;
+    /** @var array<string, string> image hash => part name, so one picture used twice is stored once */
+    private array $media = [];
+    /** @var array<string, true> */
+    private array $imageTypes = [];
     /** @var resource|null */
     private $stream;
 
@@ -236,10 +245,48 @@ final class Writer
 
     private function writeRelationships(?SheetWriter $sheet): void
     {
-        $xml = $sheet?->relationshipsXml();
-        if ($sheet !== null && $xml !== null) {
+        if ($sheet === null) {
+            return;
+        }
+        $drawingNumber = $sheet->drawings() === [] ? null : $this->writeDrawing($sheet);
+        $xml = $sheet->relationshipsXml($drawingNumber);
+        if ($xml !== null) {
             $this->zip->addString('xl/worksheets/_rels/sheet' . $sheet->index() . '.xml.rels', $xml);
         }
+    }
+
+    private function writeDrawing(SheetWriter $sheet): int
+    {
+        $number = ++$this->drawingCount;
+        $items = [];
+        $rels = '';
+        foreach ($sheet->drawings() as $i => $d) {
+            $rid = 'rId' . ($i + 1);
+            $object = $d['object'];
+            if ($object instanceof Chart) {
+                $part = 'charts/chart' . (++$this->chartCount) . '.xml';
+                $this->zip->addString('xl/' . $part, $object->toXml($sheet->name()));
+                $type = 'chart';
+                $name = 'Chart ' . ($i + 1);
+            } else {
+                $hash = sha1($object->bytes());
+                if (!isset($this->media[$hash])) {
+                    $this->media[$hash] = 'media/image' . (count($this->media) + 1) . '.' . $object->extension;
+                    $this->zip->addString('xl/' . $this->media[$hash], $object->bytes());
+                    $this->imageTypes[$object->extension] = true;
+                }
+                $part = $this->media[$hash];
+                $type = 'image';
+                $name = 'Picture ' . ($i + 1);
+            }
+            $rels .= '<Relationship Id="' . $rid . '" Type="' . self::NS_R . '/' . $type . '" Target="../' . $part . '"/>';
+            $items[] = ['kind' => $d['kind'], 'rid' => $rid, 'row' => $d['row'], 'col' => $d['col'], 'dx' => $d['dx'], 'dy' => $d['dy'], 'w' => $d['w'], 'h' => $d['h'], 'name' => $name, 'descr' => $d['descr']];
+        }
+        $this->zip->addString('xl/drawings/drawing' . $number . '.xml', DrawingXml::render($items));
+        $this->zip->addString('xl/drawings/_rels/drawing' . $number . '.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
+            . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' . $rels . '</Relationships>');
+
+        return $number;
     }
 
     private function contentTypes(): string
@@ -247,10 +294,20 @@ final class Writer
         $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
             . '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
             . '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
-            . '<Default Extension="xml" ContentType="application/xml"/>'
-            . '<Override PartName="/xl/workbook.xml" ContentType="' . self::CT_MAIN . '.sheet.main+xml"/>';
+            . '<Default Extension="xml" ContentType="application/xml"/>';
+        foreach (array_keys($this->imageTypes) as $ext) {
+            $x .= '<Default Extension="' . $ext . '" ContentType="image/' . $ext . '"/>';
+        }
+        $x .= '<Override PartName="/xl/workbook.xml" ContentType="' . self::CT_MAIN . '.sheet.main+xml"/>';
         foreach ($this->sheets as $s) {
             $x .= '<Override PartName="/' . $s->partName() . '" ContentType="' . self::CT_MAIN . '.worksheet+xml"/>';
+        }
+
+        for ($n = 1; $n <= $this->drawingCount; $n++) {
+            $x .= '<Override PartName="/xl/drawings/drawing' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+        }
+        for ($n = 1; $n <= $this->chartCount; $n++) {
+            $x .= '<Override PartName="/xl/charts/chart' . $n . '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>';
         }
 
         return $x . '<Override PartName="/xl/styles.xml" ContentType="' . self::CT_MAIN . '.styles+xml"/>'

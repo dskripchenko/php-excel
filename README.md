@@ -16,6 +16,7 @@
 - **Rules.** Data validation (lists, numbers, dates, text length, formulas) and conditional formatting (cell rules, duplicates, top and bottom, colour scales, data bars, icon sets).
 - **Print setup.** Orientation, paper size, fit to pages, margins, headers and footers, print area, repeated rows and columns.
 - **PDF.** Print a workbook through php-pdf: paper, orientation, scale, title rows, headers and footers, number formats, conditional formats.
+- **Pictures, charts, protection.** PNG, JPEG and GIF pictures; column, bar, line, area, pie, doughnut and scatter charts; sheet protection with a salted password hash.
 - **Streaming reader.** Sheets, rows, shared and inline strings, rich text, dates, errors, formulas with cached values; limits against zip bombs and XML entities.
 - **Templates.** Fill `{{placeholders}}`, set cells, append rows in the style of a model row in an existing workbook; the rest of the package is copied through.
 - **CSV.** Streaming reader and writer, delimiter detection, BOM, legacy encodings, formula-injection guard.
@@ -113,6 +114,45 @@ $book->addSheet('Report', SheetOptions::new()->page(
 
 The settings are saved in the file; Excel and LibreOffice use them when printing.
 
+### Pictures and charts
+
+```php
+use Dskripchenko\PhpExcel\Drawing\{Chart, Image};
+
+$sheet = $book->addSheet('Sales');
+$sheet->addRow(['Region', 'Q1', 'Q2']);
+$sheet->addRow(['North', 10, 14]);
+$sheet->addRow(['South', 20, 18]);
+
+$sheet->addImage(Image::fromFile('logo.png'), 'F1', width: 120);   // the height keeps the proportions
+$sheet->addChart(
+    Chart::column()
+        ->title('By region')
+        ->axisTitles('Region', 'Units')
+        ->series('B2:B3', 'Q1', categories: 'A2:A3')
+        ->series('C2:C3', 'Q2', categories: 'A2:A3'),
+    'F8',
+    width: 480,
+    height: 288,
+);
+```
+
+Pictures are PNG, JPEG or GIF; one picture used twice is stored once. Charts are column, bar, line, area, pie, doughnut and scatter, with a title, axis titles, a legend, stacked and smoothed variants, and a colour for each series. A chart reads its numbers from cell ranges, which may name another sheet (`'Other'!B2:B9`). Pass `cache:` and `categoryCache:` to a series if the file will be shown by a viewer that does not recalculate. Both go to the sheet that is being written, so call them before the next `addSheet`.
+
+### Protect a sheet
+
+```php
+use Dskripchenko\PhpExcel\Xlsx\SheetProtection;
+
+$book->addSheet('Form', SheetOptions::new()->protect(
+    SheetProtection::new()
+        ->password('secret')
+        ->allow('sort', 'autoFilter', 'formatColumns'),
+));
+$sheet->addRow(['Locked', new Cell('Editable', Style::new()->locked(false))]);
+```
+
+The password is stored as a salted SHA-512 hash, as Excel does; without `password()` the sheet is locked and anyone can unprotect it. Protection stops accidental edits, it is not encryption: the data stays readable in the file.
 ### Print to PDF
 
 `Pdf\Printer` prints a workbook with [php-pdf](https://github.com/dskripchenko/php-pdf). Every visible sheet becomes a section with its own paper, orientation, margins, scale, repeated title rows, header and footer. Cells show their values the way Excel formats them (number formats with sections, conditions, colours, dates, fractions, scientific and elapsed time), with fonts, fills, borders, alignment, merged cells and print gridlines.
@@ -185,7 +225,7 @@ php-excel is for the jobs where a file is produced or consumed by a server: expo
 
 ## Status and plans
 
-The package is under development and not released yet. Planned before the first release: repeating rows in templates, images, charts and sheet protection. The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
+The package is under development and not released yet. Planned before the first release: repeating rows in templates. The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
 
 ## Development
 
