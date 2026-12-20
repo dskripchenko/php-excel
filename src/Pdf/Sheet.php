@@ -19,6 +19,7 @@ final class Sheet
      * @param array<int, true> $hiddenColumns
      * @param array<int, true> $hiddenRows
      * @param list<array{0: int, 1: int, 2: int, 3: int}> $merges [firstRow, firstColumn, lastRow, lastColumn]
+     * @param list<Rule> $rules Conditional formatting rules.
      */
     public function __construct(
         public readonly string $name,
@@ -34,6 +35,7 @@ final class Sheet
         public readonly PageSetup $page,
         public readonly bool $fitToPage,
         public readonly bool $date1904,
+        public readonly array $rules = [],
     ) {
     }
 

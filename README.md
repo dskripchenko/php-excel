@@ -15,6 +15,7 @@
 - **Rich formatting.** Fonts, colours, fills, borders, alignment, rotation, number formats, merged cells, column widths, freeze panes, outline levels, hyperlinks, defined names.
 - **Rules.** Data validation (lists, numbers, dates, text length, formulas) and conditional formatting (cell rules, duplicates, top and bottom, colour scales, data bars, icon sets).
 - **Print setup.** Orientation, paper size, fit to pages, margins, headers and footers, print area, repeated rows and columns.
+- **PDF.** Print a workbook through php-pdf: paper, orientation, scale, title rows, headers and footers, number formats, conditional formats.
 - **Streaming reader.** Sheets, rows, shared and inline strings, rich text, dates, errors, formulas with cached values; limits against zip bombs and XML entities.
 - **Templates.** Fill `{{placeholders}}`, set cells, append rows in the style of a model row in an existing workbook; the rest of the package is copied through.
 - **CSV.** Streaming reader and writer, delimiter detection, BOM, legacy encodings, formula-injection guard.
@@ -112,6 +113,26 @@ $book->addSheet('Report', SheetOptions::new()->page(
 
 The settings are saved in the file; Excel and LibreOffice use them when printing.
 
+### Print to PDF
+
+`Pdf\Printer` prints a workbook with [php-pdf](https://github.com/dskripchenko/php-pdf). Every visible sheet becomes a section with its own paper, orientation, margins, scale, repeated title rows, header and footer. Cells show their values the way Excel formats them (number formats with sections, conditions, colours, dates, fractions, scientific and elapsed time), with fonts, fills, borders, alignment, merged cells and print gridlines.
+
+```php
+use Dskripchenko\PhpExcel\Pdf\Printer;
+
+Printer::open('report.xlsx')->toFile('report.pdf');
+
+Printer::open('report.xlsx')
+    ->sheets('Sales', 2)              // by name or position; hidden sheets only when named
+    ->defaultPaper('Letter')          // for sheets that do not set a paper size
+    ->title('Sales report')
+    ->toStream($response);
+```
+
+Install `dskripchenko/php-pdf`, and `dskripchenko/php-pdf-fonts-liberation` for Cyrillic, Greek and extended Latin text; without it the PDF engine needs fonts you register yourself (`->engine($engine)`).
+
+Limits: the workbook is loaded into memory (up to 5 million cells), so printing is not streaming. Columns never split across pages; a sheet wider than the page is scaled down. Conditional formats are drawn for cell rules, top and bottom, average, duplicates, text, blanks, errors and colour scales; expression rules, data bars and icon sets are not. Images, charts, rotated text, manual page breaks, clickable links and repeated title columns are not drawn yet. Month and day names are English, and dates use the 1900 system unless the file says 1904.
+
 ### Read a file
 
 ```php
@@ -164,7 +185,7 @@ php-excel is for the jobs where a file is produced or consumed by a server: expo
 
 ## Status and plans
 
-The package is under development and not released yet. Planned before the first release: printing a sheet to PDF (through [php-pdf](https://github.com/dskripchenko/php-pdf)), repeating rows in templates, images, charts and sheet protection. The Laravel adapter will be a separate package, `laravel-php-excel`. The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
+The package is under development and not released yet. Planned before the first release: repeating rows in templates, images, charts and sheet protection. The Laravel adapter will be a separate package, `laravel-php-excel`. The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
 
 ## Development
 

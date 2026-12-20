@@ -26,6 +26,12 @@ First public development version; nothing is tagged yet.
 - Template filling (`Xlsx\Template`): `{{placeholders}}`, cell values, appended
   rows that keep a model row's style; the rest of the package is copied
   through.
+- PDF printing (`Pdf\Printer`, through the optional `dskripchenko/php-pdf`): one
+  section per visible sheet with paper, orientation, margins, scale, repeated
+  title rows, header and footer, Excel number formats, fonts, fills, borders,
+  merged cells and conditional formats (cell rules, top and bottom, average,
+  duplicates, text, blanks, errors, colour scales).
+- The writer accepts `Value\CellError` and writes error cells.
 - CSV reader and writer with delimiter detection, BOM, legacy encodings and a
   formula-injection guard.
 - ECMA-376 schema validation and a LibreOffice and openpyxl smoke test in CI.

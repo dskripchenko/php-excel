@@ -154,6 +154,19 @@ final class SheetHtmlTest extends TestCase
         self::assertSame(2, substr_count($html, 'text-align:center'));
     }
 
+    public function testConditionalFormatsReachTheHtml(): void
+    {
+        $path = $this->workbook(function ($book): void {
+            $sheet = $book->addSheet('S');
+            $sheet->addRow([1]);
+            $sheet->addRow([9]);
+            $sheet->conditionalFormat('A1:A2', \Dskripchenko\PhpExcel\Rule\Conditional::cell(\Dskripchenko\PhpExcel\Rule\Operator::GreaterThan, 5, null, Style::new()->background('FFC7CE')));
+        });
+
+        $html = $this->html($path)->html;
+        self::assertSame(1, substr_count($html, 'background-color:#FFC7CE'));
+    }
+
     public function testAnEmptySheetHasNothingToPrint(): void
     {
         $path = $this->workbook(function ($book): void {

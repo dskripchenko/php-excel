@@ -15,6 +15,7 @@
 - **Umfangreiche Formatierung.** Schriften, Farben, Füllungen, Rahmen, Ausrichtung, Drehung, Zahlenformate, verbundene Zellen, Spaltenbreiten, fixierte Bereiche, Gliederungsebenen, Hyperlinks, definierte Namen.
 - **Regeln.** Datenüberprüfung (Listen, Zahlen, Datum, Textlänge, Formeln) und bedingte Formatierung (Zellregeln, Duplikate, Größte und Kleinste, Farbskalen, Datenbalken, Symbolsätze).
 - **Drucken.** Ausrichtung, Papierformat, Anpassen auf Seiten, Ränder, Kopf- und Fußzeilen, Druckbereich, Wiederholungszeilen und -spalten.
+- **PDF.** Eine Arbeitsmappe über php-pdf drucken: Papier, Ausrichtung, Skalierung, Titelzeilen, Kopf- und Fußzeilen, Zahlenformate, bedingte Formate.
 - **Streaming-Reader.** Blätter, Zeilen, gemeinsame und Inline-Strings, Rich Text, Datum, Fehler, Formeln mit zwischengespeicherten Werten; Schutz vor Zip-Bomben und XML-Entities.
 - **Vorlagen.** `{{Platzhalter}}` ersetzen, Zellen setzen, Zeilen im Stil einer Musterzeile anhängen; der Rest des Pakets wird unverändert übernommen.
 - **CSV.** Streaming-Reader und -Writer, Trennzeichenerkennung, BOM, alte Kodierungen, Schutz vor Formel-Injection.
@@ -112,6 +113,26 @@ $book->addSheet('Report', SheetOptions::new()->page(
 
 Die Einstellungen werden in der Datei gespeichert; Excel und LibreOffice verwenden sie beim Drucken.
 
+### Als PDF drucken
+
+`Pdf\Printer` druckt eine Arbeitsmappe mit [php-pdf](https://github.com/dskripchenko/php-pdf). Jedes sichtbare Blatt wird zu einem Abschnitt mit eigenem Papier, eigener Ausrichtung, eigenen Rändern, Skalierung, wiederholten Titelzeilen sowie Kopf- und Fußzeile. Zellen zeigen ihre Werte so, wie Excel sie formatiert (Zahlenformate mit Abschnitten, Bedingungen, Farben, Datum, Brüche, wissenschaftliche Schreibweise und verstrichene Zeit), mit Schriften, Füllungen, Rahmen, Ausrichtung, verbundenen Zellen und Gitternetzlinien.
+
+```php
+use Dskripchenko\PhpExcel\Pdf\Printer;
+
+Printer::open('report.xlsx')->toFile('report.pdf');
+
+Printer::open('report.xlsx')
+    ->sheets('Sales', 2)              // by name or position; hidden sheets only when named
+    ->defaultPaper('Letter')          // for sheets that do not set a paper size
+    ->title('Sales report')
+    ->toStream($response);
+```
+
+Installieren Sie `dskripchenko/php-pdf` und für kyrillischen, griechischen und erweiterten lateinischen Text `dskripchenko/php-pdf-fonts-liberation`; ohne dieses Paket braucht die PDF-Engine Schriften, die Sie selbst registrieren (`->engine($engine)`).
+
+Grenzen: Die Mappe wird komplett in den Speicher geladen (bis zu 5 Millionen Zellen), das Drucken ist also kein Streaming. Spalten werden nie über Seiten geteilt; ein Blatt, das breiter als die Seite ist, wird verkleinert. Bedingte Formate werden für Zellregeln, Höchst- und Tiefstwerte, Durchschnitt, Duplikate, Text, leere Zellen, Fehler und Farbskalen gezeichnet; Ausdrucksregeln, Datenbalken und Symbolsätze nicht. Bilder, Diagramme, gedrehter Text, manuelle Seitenumbrüche, klickbare Links und wiederholte Titelspalten werden noch nicht gezeichnet. Monats- und Tagesnamen sind englisch; es gilt das Datumssystem 1900, sofern die Datei nicht 1904 vorgibt.
+
 ### Datei lesen
 
 ```php
@@ -164,7 +185,7 @@ php-excel ist für Aufgaben gedacht, bei denen ein Server die Datei erzeugt oder
 
 ## Stand und Pläne
 
-Das Paket ist in Entwicklung und noch nicht veröffentlicht. Vor dem ersten Release geplant: Blatt als PDF drucken (über [php-pdf](https://github.com/dskripchenko/php-pdf)), wiederholte Zeilen in Vorlagen, Bilder, Diagramme und Blattschutz. Der Laravel-Adapter wird ein eigenes Paket, `laravel-php-excel`. Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
+Das Paket ist in Entwicklung und noch nicht veröffentlicht. Vor dem ersten Release geplant: wiederholte Zeilen in Vorlagen, Bilder, Diagramme und Blattschutz. Der Laravel-Adapter wird ein eigenes Paket, `laravel-php-excel`. Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
 
 ## Entwicklung
 

@@ -35,6 +35,9 @@ final class Styles
 
     /** @var list<Xf> */
     private array $xfs = [];
+
+    /** @var list<array{fill?: string, color?: string, bold?: bool, italic?: bool, underline?: bool, strike?: bool}> */
+    private array $dxfs = [];
     private Xf $default;
 
     /** @var array<int, string> Theme colours in the order a file refers to them: light 1, dark 1, light 2, dark 2, accents 1-6, links. */
@@ -54,6 +57,16 @@ final class Styles
     public function get(int $index): Xf
     {
         return $this->xfs[$index] ?? $this->xfs[0] ?? $this->default;
+    }
+
+    /**
+     * The changes a differential format makes: fill, colour, bold, italic, underline, strike.
+     *
+     * @return array{fill?: string, color?: string, bold?: bool, italic?: bool, underline?: bool, strike?: bool}
+     */
+    public function dxf(int $index): array
+    {
+        return $this->dxfs[$index] ?? [];
     }
 
     private function readTheme(DOMDocument $doc): void
@@ -126,6 +139,31 @@ final class Styles
             $borders[] = $sides;
         }
 
+        foreach ($x->query('//m:dxfs/m:dxf') ?: [] as $dxf) {
+            $entry = [];
+            if ($dxf instanceof DOMElement) {
+                $font = $this->child($dxf, 'font');
+                if ($font !== null) {
+                    foreach (['b' => 'bold', 'i' => 'italic', 'u' => 'underline', 'strike' => 'strike'] as $tag => $key) {
+                        if ($this->child($font, $tag) !== null) {
+                            $entry[$key] = $this->flag($font, $tag);
+                        }
+                    }
+                    $color = $this->color($this->child($font, 'color'));
+                    if ($color !== null) {
+                        $entry['color'] = $color;
+                    }
+                }
+                $pattern = ($fill = $this->child($dxf, 'fill')) === null ? null : $this->child($fill, 'patternFill');
+                if ($pattern !== null && $pattern->getAttribute('patternType') !== 'none') {
+                    $color = $this->color($this->child($pattern, 'bgColor')) ?? $this->color($this->child($pattern, 'fgColor'));
+                    if ($color !== null) {
+                        $entry['fill'] = $color;
+                    }
+                }
+            }
+            $this->dxfs[] = $entry;
+        }
         foreach ($x->query('//m:cellXfs/m:xf') ?: [] as $xf) {
             if (!$xf instanceof DOMElement) {
                 continue;
@@ -177,6 +215,11 @@ final class Styles
         $val = $el->getAttribute('val');
 
         return $val === '' || !in_array($val, ['0', 'false', 'none'], true);
+    }
+
+    public function colorOf(DOMElement $el): ?string
+    {
+        return $this->color($el);
     }
 
     private function color(?DOMElement $el): ?string

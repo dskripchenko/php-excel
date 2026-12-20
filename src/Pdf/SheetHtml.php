@@ -33,6 +33,9 @@ final class SheetHtml
     public string $html = '';
     public bool $empty = true;
 
+    /** @var array<int, array<int, array{fill?: string, color?: string, bold?: bool, italic?: bool, underline?: bool, strike?: bool}>> What conditional formats change, by row and column. */
+    private array $changes;
+
     /** @var array{0: float, 1: float}|null */
     private ?array $customPaper = null;
     public ?string $paperName = null;
@@ -44,6 +47,7 @@ final class SheetHtml
         string $defaultPaper = 'A4',
         private readonly ?\Closure $measure = null,
     ) {
+        $this->changes = $sheet->rules === [] ? [] : ConditionalFormats::overrides($sheet, $styles);
         $this->build($defaultPaper);
     }
 
@@ -269,6 +273,9 @@ final class SheetHtml
     {
         $cell = $this->sheet->cells[$r][$c] ?? null;
         $xf = $this->styles->get($cell->style ?? 0);
+        if (isset($this->changes[$r][$c])) {
+            $xf = $xf->with($this->changes[$r][$c]);
+        }
         $value = $cell->value ?? null;
 
         $css = [];

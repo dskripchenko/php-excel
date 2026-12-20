@@ -328,6 +328,27 @@ final class Book
             }
         }
 
+        $rules = [];
+        foreach ($x->query('//m:conditionalFormatting') ?: [] as $block) {
+            if (!$block instanceof DOMElement) {
+                continue;
+            }
+            $ranges = [];
+            foreach (preg_split('/\s+/', trim($block->getAttribute('sqref'))) ?: [] as $ref) {
+                try {
+                    $ranges[] = Ref::parseRange($ref);
+                } catch (InvalidArgumentException) {
+                }
+            }
+            if ($ranges === []) {
+                continue;
+            }
+            foreach ($block->childNodes as $rule) {
+                if ($rule instanceof DOMElement && $rule->localName === 'cfRule') {
+                    $rules[] = $this->rule($rule, $ranges);
+                }
+            }
+        }
         return new Sheet(
             name: $name,
             hidden: $hidden,
@@ -342,6 +363,53 @@ final class Book
             page: $this->pageSetup($x, $position),
             fitToPage: $fitToPage,
             date1904: $this->date1904,
+            rules: $rules,
+        );
+    }
+
+    /** @param list<array{0: int, 1: int, 2: int, 3: int}> $ranges */
+    private function rule(DOMElement $el, array $ranges): Rule
+    {
+        $flag = static fn (string $name, bool $default): bool => $el->hasAttribute($name) ? in_array($el->getAttribute($name), ['1', 'true'], true) : $default;
+        $formulas = [];
+        $stops = [];
+        $colors = [];
+        foreach ($el->childNodes as $child) {
+            if (!$child instanceof DOMElement) {
+                continue;
+            }
+            if ($child->localName === 'formula') {
+                $formulas[] = $child->textContent;
+            } elseif ($child->localName === 'colorScale') {
+                foreach ($child->childNodes as $part) {
+                    if (!$part instanceof DOMElement) {
+                        continue;
+                    }
+                    if ($part->localName === 'cfvo') {
+                        $stops[] = [$part->getAttribute('type'), $part->hasAttribute('val') ? $part->getAttribute('val') : null];
+                    } elseif ($part->localName === 'color') {
+                        $colors[] = $this->styles->colorOf($part) ?? 'FFFFFF';
+                    }
+                }
+            }
+        }
+
+        return new Rule(
+            type: $el->getAttribute('type'),
+            ranges: $ranges,
+            priority: (int) ($el->getAttribute('priority') ?: 1_000_000),
+            stop: $flag('stopIfTrue', false),
+            dxf: $el->hasAttribute('dxfId') ? (int) $el->getAttribute('dxfId') : null,
+            operator: $el->getAttribute('operator') ?: null,
+            formulas: $formulas,
+            text: $el->hasAttribute('text') ? $el->getAttribute('text') : null,
+            rank: (int) ($el->getAttribute('rank') ?: 10),
+            percent: $flag('percent', false),
+            bottom: $flag('bottom', false),
+            above: $flag('aboveAverage', true),
+            equalAverage: $flag('equalAverage', false),
+            stops: $stops,
+            colors: $colors,
         );
     }
 

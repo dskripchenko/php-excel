@@ -15,6 +15,7 @@
 - **丰富的格式。** 字体、颜色、填充、边框、对齐、旋转、数字格式、合并单元格、列宽、冻结窗格、分组层级、超链接、定义名称。
 - **规则。** 数据验证（列表、数字、日期、文本长度、公式）和条件格式（单元格规则、重复值、最大和最小值、色阶、数据条、图标集）。
 - **打印设置。** 方向、纸张大小、缩放到页数、页边距、页眉页脚、打印区域、重复的行和列。
+- **PDF。** 通过 php-pdf 打印工作簿：纸张、方向、缩放、标题行、页眉页脚、数字格式、条件格式。
 - **流式读取。** 工作表、行、共享和内联字符串、富文本、日期、错误、带缓存值的公式；防御 zip 炸弹和 XML 实体。
 - **模板。** 在现有工作簿中替换 `{{占位符}}`、设置单元格、按样板行样式追加行；包中其余部分原样复制。
 - **CSV。** 流式读写，自动识别分隔符、BOM、旧编码，防止公式注入。
@@ -112,6 +113,26 @@ $book->addSheet('Report', SheetOptions::new()->page(
 
 设置保存在文件中；Excel 和 LibreOffice 打印时会使用。
 
+### 打印为 PDF
+
+`Pdf\Printer` 通过 [php-pdf](https://github.com/dskripchenko/php-pdf) 打印工作簿。每个可见工作表成为一个分节，带有各自的纸张、方向、页边距、缩放、重复标题行、页眉和页脚。单元格按 Excel 的格式显示数值（带分节、条件、颜色的数字格式，日期、分数、科学计数和经过时间），并包含字体、填充、边框、对齐、合并单元格和打印网格线。
+
+```php
+use Dskripchenko\PhpExcel\Pdf\Printer;
+
+Printer::open('report.xlsx')->toFile('report.pdf');
+
+Printer::open('report.xlsx')
+    ->sheets('Sales', 2)              // by name or position; hidden sheets only when named
+    ->defaultPaper('Letter')          // for sheets that do not set a paper size
+    ->title('Sales report')
+    ->toStream($response);
+```
+
+请安装 `dskripchenko/php-pdf`；若需要西里尔、希腊和扩展拉丁文字，再安装 `dskripchenko/php-pdf-fonts-liberation`，否则 PDF 引擎需要您自行注册字体（`->engine($engine)`）。
+
+限制：工作簿会整体载入内存（最多 500 万个单元格），因此打印不是流式的。列不会跨页拆分，比页面更宽的工作表会被缩小。条件格式支持单元格规则、前几名与后几名、平均值、重复值、文本、空白、错误和色阶；表达式规则、数据条和图标集不会绘制。图片、图表、旋转文本、手动分页符、可点击链接和重复标题列暂不绘制。月份和星期名称为英文；除非文件指定 1904，否则使用 1900 日期系统。
+
 ### 读取文件
 
 ```php
@@ -164,7 +185,7 @@ php-excel 适用于由服务器生成或解析文件的场景：导出、报表�
 
 ## 状态与计划
 
-本包正在开发中，尚未发布。首个版本之前计划：将工作表打印为 PDF（通过 [php-pdf](https://github.com/dskripchenko/php-pdf)）、模板中的重复行、图片、图表和工作表保护。Laravel 适配器将作为独立包 `laravel-php-excel` 提供。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
+本包正在开发中，尚未发布。首个版本之前计划：模板中的重复行、图片、图表和工作表保护。Laravel 适配器将作为独立包 `laravel-php-excel` 提供。[`sheet`](https://github.com/dskripchenko/sheet) 组件可在浏览器中编辑同样的工作簿。
 
 ## 开发
 

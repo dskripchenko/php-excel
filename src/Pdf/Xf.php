@@ -27,4 +27,29 @@ final readonly class Xf
         public string $format = 'General',
     ) {
     }
+
+    /**
+     * A copy with the changes a conditional format makes.
+     *
+     * @param array{fill?: string, color?: string, bold?: bool, italic?: bool, underline?: bool, strike?: bool} $changes
+     */
+    public function with(array $changes): self
+    {
+        return new self(
+            $this->font,
+            $this->size,
+            $changes['bold'] ?? $this->bold,
+            $changes['italic'] ?? $this->italic,
+            $changes['underline'] ?? $this->underline,
+            $changes['strike'] ?? $this->strike,
+            $changes['color'] ?? $this->color,
+            $changes['fill'] ?? $this->fill,
+            $this->borders,
+            $this->horizontal,
+            $this->vertical,
+            $this->wrap,
+            $this->indent,
+            $this->format,
+        );
+    }
 }
