@@ -235,7 +235,7 @@ php-excel is for the jobs where a file is produced or consumed by a server: expo
 
 ## Status and plans
 
-The package is under development and not released yet. The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
+The Laravel adapter is a separate package, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). The [`sheet`](https://github.com/dskripchenko/sheet) widget edits the same workbooks in the browser.
 
 ## Development
 

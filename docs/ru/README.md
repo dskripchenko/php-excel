@@ -235,7 +235,7 @@ php-excel нужен там, где файл создаёт или разбир�
 
 ## Состояние и планы
 
-Пакет в разработке и ещё не выпущен. Адаптер для Laravel — отдельный пакет [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Виджет [`sheet`](https://github.com/dskripchenko/sheet) редактирует те же книги в браузере.
+Адаптер для Laravel — отдельный пакет [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Виджет [`sheet`](https://github.com/dskripchenko/sheet) редактирует те же книги в браузере.
 
 ## Разработка
 

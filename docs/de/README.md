@@ -235,7 +235,7 @@ php-excel ist für Aufgaben gedacht, bei denen ein Server die Datei erzeugt oder
 
 ## Stand und Pläne
 
-Das Paket ist in Entwicklung und noch nicht veröffentlicht. Der Laravel-Adapter ist ein eigenes Paket, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
+Der Laravel-Adapter ist ein eigenes Paket, [`laravel-php-excel`](https://github.com/dskripchenko/laravel-php-excel). Das Widget [`sheet`](https://github.com/dskripchenko/sheet) bearbeitet dieselben Arbeitsmappen im Browser.
 
 ## Entwicklung
 
